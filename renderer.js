@@ -1,55 +1,125 @@
-const axios = require("axios");
+const api = window.electronAPI;
+const priceFormat = new Intl.NumberFormat(undefined, {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 8,
+});
+const changeFormat = new Intl.NumberFormat(undefined, {
+  style: "percent",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+  signDisplay: "exceptZero",
+});
 
-const API_URL = "https://api.binance.com/api/v3/ticker/24hr";
-const PAIRS = ["BTCUSDT", "ETHUSDT"];
-const previousPrices = {};
+const quotes = document.querySelector("#quotes");
+const empty = document.querySelector("#empty");
+const coinOptions = document.querySelector("#coins");
+const watchlist = document.querySelector("#watchlist");
+const watchlistError = document.querySelector("#watchlist-error");
+const status = document.querySelector("#status");
+const lastUpdated = document.querySelector("#last-updated");
+const updatedTime = lastUpdated.querySelector("time");
+const refreshButton = document.querySelector("#refresh");
+const outage = document.querySelector("#outage");
 
-async function fetchPrices() {
+let selected = [];
+let snapshot = null;
+let refreshing = false;
+let timer;
+let saveRevision = 0;
+
+function renderQuotes() {
+  const rows = selected.map((coin) => {
+    const quote = snapshot?.[coin];
+    const row = document.createElement("tr");
+    const name = document.createElement("th");
+    name.scope = "row";
+    name.textContent = coin;
+    row.append(name);
+
+    const price = row.insertCell();
+    const change = row.insertCell();
+    price.textContent = quote ? priceFormat.format(quote.price) : "—";
+    change.textContent = quote ? changeFormat.format(quote.change / 100) : "—";
+    if (quote?.change > 0) change.className = "up";
+    if (quote?.change < 0) change.className = "down";
+    return row;
+  });
+
+  quotes.replaceChildren(...rows);
+  empty.hidden = selected.length > 0;
+}
+
+function setStatus(state, message) {
+  status.dataset.state = state;
+  if (status.textContent !== message) status.textContent = message;
+}
+
+async function refresh() {
+  if (refreshing) return;
+  refreshing = true;
+  refreshButton.disabled = true;
+  outage.disabled = true;
+  clearTimeout(timer);
+  let delay = 5_000;
+
   try {
-    const response = await axios.get(API_URL);
-    const filtered = response.data.filter((ticker) =>
-      PAIRS.includes(ticker.symbol)
-    );
-
-    let html = "";
-    filtered.forEach((ticker) => {
-      const price = parseFloat(ticker.lastPrice).toLocaleString();
-      const change24h = parseFloat(ticker.priceChangePercent).toFixed(2);
-
-      // Determine live delta
-      const prevPrice = previousPrices[ticker.symbol];
-      let liveArrow = "→";
-      let liveClass = "";
-      if (prevPrice !== undefined) {
-        if (price > prevPrice) {
-          liveArrow = "↑";
-          liveClass = "up";
-        } else if (price < prevPrice) {
-          liveArrow = "↓";
-          liveClass = "down";
-        }
-      }
-      previousPrices[ticker.symbol] = price;
-
-      // 24h change symbol
-      const changeClass = change24h >= 0 ? "up" : "down";
-      const changeSymbol = change24h >= 0 ? `▲` : `▼`;
-
-      html += `
-        <div class="coin">
-          <strong>${ticker.symbol}</strong>: 
-          <span class="${liveClass}">${price} ${liveArrow}</span> 
-          <span class="${changeClass}">${changeSymbol} ${change24h}%</span>
-        </div>
-      `;
-    });
-
-    document.getElementById("ticker").innerHTML = html;
-  } catch (err) {
-    console.error("Error fetching prices:", err);
+    snapshot = await api.fetchPrices(outage.checked);
+    const now = new Date();
+    updatedTime.dateTime = now.toISOString();
+    updatedTime.textContent = now.toLocaleTimeString();
+    lastUpdated.hidden = false;
+    renderQuotes();
+    setStatus("current", "Prices up to date");
+  } catch {
+    delay = 15_000;
+    if (snapshot) {
+      setStatus("stale", "Prices stale · refresh failed");
+    } else {
+      setStatus("error", "Prices unavailable · retrying");
+    }
+  } finally {
+    refreshing = false;
+    refreshButton.disabled = false;
+    outage.disabled = false;
+    timer = setTimeout(refresh, delay);
   }
 }
 
-// Update every 5 seconds
-setInterval(fetchPrices, 5000);
-fetchPrices();
+async function start() {
+  const { coins, demoMode, selected: savedWatchlist } = await api.getConfig();
+  selected = savedWatchlist;
+  document.querySelector("#demo").hidden = !demoMode;
+
+  for (const coin of coins) {
+    const label = document.createElement("label");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.value = coin;
+    checkbox.checked = selected.includes(coin);
+    label.append(checkbox, coin);
+    coinOptions.append(label);
+  }
+
+  coinOptions.addEventListener("change", async () => {
+    selected = [...coinOptions.querySelectorAll("input:checked")].map((input) => input.value);
+    const revision = ++saveRevision;
+    watchlist.setAttribute("aria-busy", "true");
+    renderQuotes();
+    try {
+      await api.saveWatchlist(selected);
+      if (revision === saveRevision) watchlistError.hidden = true;
+    } catch {
+      if (revision === saveRevision) watchlistError.hidden = false;
+    } finally {
+      if (revision === saveRevision) watchlist.setAttribute("aria-busy", "false");
+    }
+  });
+  refreshButton.addEventListener("click", refresh);
+  outage.addEventListener("change", refresh);
+
+  renderQuotes();
+  await refresh();
+}
+
+document.querySelector("#close").addEventListener("click", () => api.close());
+start().catch(() => setStatus("error", "Ticker failed to start · reopen the widget"));

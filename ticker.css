@@ -1,0 +1,72 @@
+:root {
+  color-scheme: dark;
+  color: #edf1f9;
+  font: 14px/1.4 "Segoe UI", system-ui, sans-serif;
+  background: transparent;
+}
+
+body { margin: 0; }
+
+main {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 14px 16px;
+  border: 1px solid #34435c;
+  border-radius: 12px;
+  background: #121b2a;
+}
+
+header, .refresh-row, .demo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+header { -webkit-app-region: drag; margin-bottom: 14px; }
+h1 { margin: 0; font-size: 20px; font-weight: 650; }
+p { margin: 0; }
+
+button {
+  -webkit-app-region: no-drag;
+  border: 1px solid #526482;
+  border-radius: 6px;
+  padding: 5px 11px;
+  color: inherit;
+  background: #23334d;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) { background: #304462; }
+button:disabled { opacity: 0.55; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 2px solid #a9c6ff; outline-offset: 2px; }
+#close { font-size: 19px; line-height: 1; padding: 4px 8px; }
+
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { border-bottom: 1px solid #2d3a51; text-align: right; }
+th:first-child { text-align: left; }
+thead th { color: #afbed5; font-size: 12px; font-weight: 600; padding-bottom: 5px; }
+tbody th, td { height: 30px; padding: 0; }
+.up { color: #81e5b2; }
+.down { color: #ff9a9f; }
+#empty { padding: 12px 0; color: #afbed5; }
+
+fieldset {
+  margin: 13px 0;
+  border: 1px solid #34435c;
+  border-radius: 8px;
+  padding: 4px 10px 8px;
+}
+
+legend { padding: 0 4px; font-size: 12px; color: #afbed5; }
+#coins { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px 6px; }
+#watchlist-error { color: #ffcc87; margin-top: 5px; font-size: 12px; }
+label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+input { margin: 0; accent-color: #a9c6ff; }
+
+#status { font-weight: 600; }
+#status[data-state="stale"], #status[data-state="error"] { color: #ffcc87; }
+#last-updated, .demo-row { color: #afbed5; font-size: 12px; }
+.demo-row { border-top: 1px solid #34435c; margin-top: 10px; padding-top: 8px; }
+[hidden] { display: none; }

@@ -1,13 +1,17 @@
-const { app, BrowserWindow } = require("electron");
+const { app, BrowserWindow, ipcMain } = require("electron");
 const path = require("path");
+const { coins, fetchPrices, demoFetch } = require("./market");
+const { watchlistStore } = require("./watchlist");
+
+const demoMode = process.argv.includes("--demo");
 
 function createWindow() {
   const win = new BrowserWindow({
-    width: 260,
-    height: 100,
+    width: 360,
+    height: 464,
     frame: false,
     transparent: true,
-    backgroundColor: '#00000000',
+    backgroundColor: "#00000000",
     hasShadow: false,
     skipTaskbar: true,
     alwaysOnTop: true,
@@ -24,9 +28,20 @@ function createWindow() {
   win.loadFile("index.html");
 }
 
-app.setName("");
+app.setName("Crypto Ticker");
+const profile = app.commandLine.getSwitchValue("user-data-dir");
+if (profile) app.setPath("userData", path.resolve(profile));
 
-app.whenReady().then(createWindow);
+app.whenReady().then(() => {
+  const watchlist = watchlistStore(app.getPath("userData"), demoMode);
+  ipcMain.handle("ticker:config", () => ({ coins, demoMode, selected: watchlist.read() }));
+  ipcMain.handle("ticker:watchlist", (_event, selected) => watchlist.write(selected));
+  ipcMain.handle("ticker:prices", (_event, simulateOutage) =>
+    demoMode ? fetchPrices(demoFetch(simulateOutage === true)) : fetchPrices()
+  );
+  ipcMain.on("ticker:close", (event) => BrowserWindow.fromWebContents(event.sender)?.close());
+  createWindow();
+});
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();

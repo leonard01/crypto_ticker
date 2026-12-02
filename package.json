@@ -4,8 +4,11 @@
   "main": "index.js",
   "scripts": {
     "start": "electron .",
+    "demo": "electron . --demo",
     "dev": "nodemon --watch src --exec ts-node src/index.ts",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "node --test test/market.test.js",
+    "test:e2e": "playwright test"
   },
   "repository": {
     "type": "git",
@@ -27,6 +30,7 @@
     "typescript": "^5.8.3"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.1",
     "@types/chalk": "^0.4.31",
     "@types/cli-table": "^0.3.4",
     "electron": "^37.2.3",

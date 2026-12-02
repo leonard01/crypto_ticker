@@ -2,71 +2,47 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title></title>
-    <style>
-      html, body {
-        margin: 0;
-        padding: 0;
-        background: rgba(0, 0, 0, 0.15);    /* ✅ Faint tint for contrast */
-        backdrop-filter: blur(4px);         /* ✅ Moderate blur */
-        -webkit-backdrop-filter: blur(4px);
-        border-radius: 8px;
-        color: #ffffff;
-        font-family: Arial, sans-serif;
-        font-size: 16px;
-        -webkit-user-select: none;
-        -webkit-app-region: drag;           /* ✅ Entire window is draggable */
-      }
-
-      #ticker {
-        margin: 10px;
-      }
-
-      .coin {
-        margin: 6px 0;
-        text-shadow: 0 0 5px rgba(0, 0, 0, 0.8);
-      }
-
-      .up {
-        color: #00ff00;
-      }
-
-      .down {
-        color: #ff0000;
-      }
-    </style>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'" />
+    <title>Crypto Ticker</title>
+    <link rel="stylesheet" href="ticker.css" />
+    <script src="renderer.js" defer></script>
   </head>
   <body>
-    <div id="ticker"></div>
+    <main>
+      <header>
+        <h1>Crypto Ticker</h1>
+        <button type="button" id="close" aria-label="Close Crypto Ticker">×</button>
+      </header>
 
-    <script>
-      async function loadPrices() {
-        try {
-          const prices = await window.electronAPI.fetchPrices();
-          const tickerDiv = document.getElementById("ticker");
-          tickerDiv.innerHTML = prices.map(ticker => {
-            const coinName = ticker.symbol.replace("USDT", "");
-            const price = `$${parseFloat(ticker.lastPrice).toLocaleString()}`;
-            const change = parseFloat(ticker.priceChangePercent).toFixed(2);
-            const arrow = change >= 0 ? "▲" : "▼";
-            const colorClass = change >= 0 ? "up" : "down";
+      <section aria-label="Watchlist prices">
+        <table>
+          <thead>
+            <tr><th scope="col">Coin</th><th scope="col">Price · USDT</th><th scope="col">24h change</th></tr>
+          </thead>
+          <tbody id="quotes"></tbody>
+        </table>
+        <p id="empty" hidden>Select coins to add them to your watchlist.</p>
+      </section>
 
-            return `
-              <div class="coin">
-                <strong>${coinName}</strong>: ${price}
-                <span class="${colorClass}">
-                  ${arrow} ${change}%
-                </span>
-              </div>
-            `;
-          }).join('');
-        } catch (err) {
-          console.error("❌ Failed to fetch prices:", err);
-        }
-      }
+      <fieldset id="watchlist" aria-busy="false">
+        <legend>Watchlist</legend>
+        <div id="coins"></div>
+        <p id="watchlist-error" role="status" hidden>Couldn’t save your watchlist.</p>
+      </fieldset>
 
-      loadPrices();
-      setInterval(loadPrices, 5000);
-    </script>
+      <footer>
+        <div class="refresh-row">
+          <div>
+            <p id="status" role="status">Loading prices…</p>
+            <p id="last-updated" hidden>Last updated <time></time></p>
+          </div>
+          <button type="button" id="refresh" disabled>Refresh</button>
+        </div>
+        <div class="demo-row" id="demo" hidden>
+          <span>Demo · sample prices</span>
+          <label><input type="checkbox" id="outage" /> Simulate outage</label>
+        </div>
+      </footer>
+    </main>
   </body>
 </html>
