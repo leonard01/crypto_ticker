@@ -19,11 +19,20 @@ The desktop widget refreshes every five seconds after a successful request. If a
 
 ```sh
 npm run demo
-npm test
 ```
 
 1. In demo mode, add SOL and remove ETH. Close and reopen the widget to show that the watchlist persists.
 2. Turn on **Simulate outage**. The cached prices and last-updated time stay visible. Click **Refresh** to retry, then turn off the simulation to recover.
-3. Explain where the tests run. The Node tests check request parameters and reject incomplete or malformed data. The Playwright tests launch Electron and verify watchlist persistence and the visible outage and recovery states. Both suites use fixed data and run without reaching Binance. [Playwright Electron support](https://playwright.dev/docs/api/class-electron)
+3. Explain how the app handles failures. The automated tests cover what the widget shows during an outage and how the watchlist recovers from unreadable data or a failed save.
 
 Demo mode uses sample prices and its own saved watchlist. The outage control returns a simulated HTTP 503 through the same response handling used for live prices.
+
+## Automated testing
+
+| Command | Coverage |
+| --- | --- |
+| `npm test` | Runs both suites. |
+| `npm run test:unit` | Checks Binance request parameters and validates the quote response. Covers HTTP and network errors, non-JSON responses, and invalid quotes. Verifies that invalid watchlist inputs leave the previously saved file intact. |
+| `npm run test:e2e` | Launches Electron in demo mode with an isolated profile. Checks that watchlists survive restarts, corrupt files fall back to BTC and ETH, failed saves show an error and can recover, and outages preserve the last prices and timestamp. |
+
+Both suites run offline. The Node tests stub the Binance response, and Playwright uses the desktop app’s demo data and real files in test profiles. [Playwright Electron support](https://playwright.dev/docs/api/class-electron)

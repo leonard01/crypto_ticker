@@ -21,6 +21,13 @@ test("rejects rate limits, simulated outages and network errors", async () => {
   await assert.rejects(fetchPrices(async () => { throw new Error("Network down"); }), /Network down/);
 });
 
+test("rejects a non-JSON body even when the server returns HTTP 200", async () => {
+  await assert.rejects(fetchPrices(async () => new Response("<html>Service unavailable</html>", {
+    status: 200,
+    headers: { "Content-Type": "text/html" },
+  })), SyntaxError);
+});
+
 test("rejects missing, duplicate or malformed quotes before replacing the snapshot", async () => {
   const response = await demoFetch(false)();
   const [first, ...rest] = await response.json();

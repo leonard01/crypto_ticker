@@ -7,7 +7,7 @@
     "demo": "electron . --demo",
     "dev": "nodemon --watch src --exec ts-node src/index.ts",
     "test": "npm run test:unit && npm run test:e2e",
-    "test:unit": "node --test test/market.test.js",
+    "test:unit": "node --test test/market.test.js test/watchlist.test.js",
     "test:e2e": "playwright test"
   },
   "repository": {

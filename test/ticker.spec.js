@@ -1,4 +1,5 @@
 const { once } = require("node:events");
+const { mkdir, readFile, rmdir, writeFile } = require("node:fs/promises");
 const path = require("node:path");
 const { _electron: electron, expect, test } = require("@playwright/test");
 
@@ -20,6 +21,8 @@ async function stopTicker(application) {
 }
 
 test("watchlist edits, including an empty selection, survive a restart", async ({}, testInfo) => {
+  // Allow for three Electron launches on slower Windows hosts.
+  test.setTimeout(120_000);
   const profile = testInfo.outputPath("profile");
   let app = await launchTicker(profile);
   try {
@@ -47,6 +50,51 @@ test("watchlist edits, including an empty selection, survive a restart", async (
     app = await launchTicker(profile);
     page = await app.firstWindow();
     await expect(page.getByRole("rowheader")).toHaveText(["SOL"]);
+  } finally {
+    await stopTicker(app);
+  }
+});
+
+test("opens with the default pairs when the saved watchlist is corrupt", async ({}, testInfo) => {
+  const profile = testInfo.outputPath("profile");
+  await mkdir(profile, { recursive: true });
+  await writeFile(path.join(profile, "demo-watchlist.json"), '["SOL",', "utf8");
+
+  const app = await launchTicker(profile);
+  try {
+    const page = await app.firstWindow();
+    await expect(page.getByRole("rowheader")).toHaveText(["BTC", "ETH"]);
+    await expect(page.getByRole("checkbox", { name: "BTC" })).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: "ETH" })).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: "SOL" })).not.toBeChecked();
+    await expect(page.getByRole("status")).toHaveText("Prices up to date");
+  } finally {
+    await stopTicker(app);
+  }
+});
+
+test("shows a watchlist save error and clears it after the next successful edit", async ({}, testInfo) => {
+  const profile = testInfo.outputPath("profile");
+  const watchlistFile = path.join(profile, "demo-watchlist.json");
+  // A directory at the destination prevents the store from replacing it with a file.
+  await mkdir(watchlistFile, { recursive: true });
+
+  const app = await launchTicker(profile);
+  try {
+    const page = await app.firstWindow();
+    const watchlist = page.getByRole("group", { name: "Watchlist" });
+    const error = watchlist.getByRole("status");
+
+    await watchlist.getByRole("checkbox", { name: "SOL" }).check();
+    await expect(error).toHaveText("Couldn’t save your watchlist.");
+    await expect(error).toBeVisible();
+    await expect(page.getByRole("rowheader", { name: "SOL" })).toBeVisible();
+
+    await rmdir(watchlistFile);
+    await watchlist.getByRole("checkbox", { name: "ETH" }).uncheck();
+    await expect(watchlist).toHaveAttribute("aria-busy", "false");
+    await expect(error).toBeHidden();
+    expect(JSON.parse(await readFile(watchlistFile, "utf8"))).toEqual(["BTC", "SOL"]);
   } finally {
     await stopTicker(app);
   }
