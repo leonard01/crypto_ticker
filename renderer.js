@@ -86,9 +86,10 @@ async function refresh() {
 }
 
 async function start() {
-  const { coins, demoMode, selected: savedWatchlist } = await api.getConfig();
+  const { coins, demoMode, initialOutage, selected: savedWatchlist } = await api.getConfig();
   selected = savedWatchlist;
   document.querySelector("#demo").hidden = !demoMode;
+  outage.checked = initialOutage === true;
 
   for (const coin of coins) {
     const label = document.createElement("label");

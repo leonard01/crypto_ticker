@@ -43,3 +43,11 @@ test("rejects missing, duplicate or malformed quotes before replacing the snapsh
   }
   await assert.rejects(fetchPrices(async () => Response.json({ tickers: rest })), /Invalid market response/);
 });
+
+test("aborts a slow request using the real five-second timeout", async () => {
+  const { setTimeout: sleep } = require("node:timers/promises");
+  await assert.rejects(fetchPrices(async (_url, { signal }) => {
+    await sleep(30_000, null, { signal });
+    throw new Error("Request should have been aborted");
+  }), { name: "AbortError" });
+});

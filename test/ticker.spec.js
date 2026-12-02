@@ -3,10 +3,10 @@ const { mkdir, readFile, rmdir, writeFile } = require("node:fs/promises");
 const path = require("node:path");
 const { _electron: electron, expect, test } = require("@playwright/test");
 
-async function launchTicker(profile) {
+async function launchTicker(profile, extraArgs = []) {
   return electron.launch({
     executablePath: require("electron"),
-    args: [path.join(__dirname, ".."), "--demo", `--user-data-dir=${profile}`],
+    args: [path.join(__dirname, ".."), "--demo", `--user-data-dir=${profile}`, ...extraArgs],
   });
 }
 
@@ -134,6 +134,81 @@ test("keeps the same prices and timestamp during an outage and recovers", async 
     await outage.uncheck();
     await expect(status).toHaveText("Prices up to date");
     await expect(timestamp).not.toHaveAttribute("datetime", lastSuccess);
+  } finally {
+    await stopTicker(app);
+  }
+});
+
+test("starts offline without showing fabricated prices and recovers", async ({}, testInfo) => {
+  const app = await launchTicker(testInfo.outputPath("profile"), ["--demo-start-offline"]);
+  try {
+    const page = await app.firstWindow();
+    const status = page.locator("#status");
+    await expect(status).toHaveText("Prices unavailable · retrying");
+    await expect(page.getByRole("row", { name: /^BTC/ }).getByRole("cell")).toHaveText(["—", "—"]);
+    await expect(page.getByRole("row", { name: /^ETH/ }).getByRole("cell")).toHaveText(["—", "—"]);
+    await expect(page.locator("#last-updated")).toBeHidden();
+    await page.getByRole("checkbox", { name: "Simulate outage" }).uncheck();
+    await expect(status).toHaveText("Prices up to date");
+    await expect(page.locator("#last-updated")).toBeVisible();
+  } finally {
+    await stopTicker(app);
+  }
+});
+
+test("formats positive, negative, zero and fractional quotes", async ({}, testInfo) => {
+  const app = await launchTicker(testInfo.outputPath("profile"));
+  try {
+    const page = await app.firstWindow();
+    await expect(page.locator("#status")).toHaveText("Prices up to date");
+    for (const coin of ["ADA", "XRP", "DOGE"]) {
+      await page.getByRole("checkbox", { name: coin }).check();
+    }
+    const expected = await page.evaluate(() => {
+      const price = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 8 });
+      const percent = new Intl.NumberFormat(undefined, { style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "exceptZero" });
+      return [
+        ["BTC", price.format(67254.21), percent.format(0.0142), "up"],
+        ["ETH", price.format(3524.08), percent.format(-0.0083), "down"],
+        ["ADA", price.format(0.4127), percent.format(0), ""],
+        ["XRP", price.format(0.5134), percent.format(-0.0107), "down"],
+        ["DOGE", price.format(0.1382), percent.format(0.023), "up"],
+      ];
+    });
+    for (const [coin, price, change, direction] of expected) {
+      const cells = page.getByRole("row", { name: new RegExp("^" + coin) }).getByRole("cell");
+      await expect(cells).toHaveText([price, change]);
+      await expect(cells.nth(1)).toHaveClass(direction);
+    }
+  } finally {
+    await stopTicker(app);
+  }
+});
+
+test("refreshes automatically and retries after an outage without a manual refresh", async ({}, testInfo) => {
+  test.setTimeout(90_000);
+  const app = await launchTicker(testInfo.outputPath("profile"));
+  try {
+    const page = await app.firstWindow();
+    const status = page.locator("#status");
+    const timestamp = page.locator("time");
+    const outage = page.getByRole("checkbox", { name: "Simulate outage" });
+    await expect(status).toHaveText("Prices up to date");
+    const first = await timestamp.getAttribute("datetime");
+    await expect(timestamp).not.toHaveAttribute("datetime", first, { timeout: 12_000 });
+    const second = await timestamp.getAttribute("datetime");
+    expect(Date.parse(second) - Date.parse(first)).toBeGreaterThanOrEqual(4_900);
+
+    await outage.check();
+    await expect(status).toHaveText("Prices stale · refresh failed");
+    const failedAt = Date.now();
+    const lastGood = await timestamp.getAttribute("datetime");
+    // Model an upstream service recovering without dispatching the UI change event.
+    // Only the scheduled retry should now discover that the service is available.
+    await outage.evaluate(input => { input.checked = false; });
+    await expect(status).toHaveText("Prices up to date", { timeout: 25_000 });
+    await expect(timestamp).not.toHaveAttribute("datetime", lastGood);
+    expect(Date.now() - failedAt).toBeGreaterThanOrEqual(13_000);
   } finally {
     await stopTicker(app);
   }

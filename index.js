@@ -4,6 +4,7 @@ const { coins, fetchPrices, demoFetch } = require("./market");
 const { watchlistStore } = require("./watchlist");
 
 const demoMode = process.argv.includes("--demo");
+const initialOutage = demoMode && process.argv.includes("--demo-start-offline");
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -34,7 +35,7 @@ if (profile) app.setPath("userData", path.resolve(profile));
 
 app.whenReady().then(() => {
   const watchlist = watchlistStore(app.getPath("userData"), demoMode);
-  ipcMain.handle("ticker:config", () => ({ coins, demoMode, selected: watchlist.read() }));
+  ipcMain.handle("ticker:config", () => ({ coins, demoMode, initialOutage, selected: watchlist.read() }));
   ipcMain.handle("ticker:watchlist", (_event, selected) => watchlist.write(selected));
   ipcMain.handle("ticker:prices", (_event, simulateOutage) =>
     demoMode ? fetchPrices(demoFetch(simulateOutage === true)) : fetchPrices()

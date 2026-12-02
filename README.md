@@ -36,3 +36,17 @@ Demo mode uses sample prices and its own saved watchlist. The outage control ret
 | `npm run test:e2e` | Launches Electron in demo mode with an isolated profile. Checks that watchlists survive restarts, corrupt files fall back to BTC and ETH, failed saves show an error and can recover, and outages preserve the last prices and timestamp. |
 
 Both suites run offline. The Node tests stub the Binance response, and Playwright uses the desktop app’s demo data and real files in test profiles. [Playwright Electron support](https://playwright.dev/docs/api/class-electron)
+
+## QA reports and CI
+
+```sh
+npm run test:unit:report
+npm run test:e2e
+npx playwright show-report
+```
+
+The unit JUnit report is written to `reports/unit.xml`; the E2E JUnit report to `reports/e2e.xml`. Playwright creates an interactive HTML report in `playwright-report/` and retains traces on failure. The Windows GitHub Actions regression workflow runs both suites and uploads reports and diagnostics. Until a generated dependency lockfile is committed, CI uses npm install and includes the generated lockfile in the report artifact; subsequent installs use npm ci.
+
+Additional tests cover request timeout, an outage before any successful fetch, positive/negative/zero and fractional quote formatting, and scheduled refresh/retry. Launch the initial outage demo with `npm run demo -- --demo-start-offline`.
+
+See [risk-based test strategy](docs/test-strategy.md) for coverage, release criteria and remaining risks.
