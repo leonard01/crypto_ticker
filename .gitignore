@@ -15,5 +15,5 @@ Thumbs.db
 # VSCode
 .vscode/
 
-# npm
-package-lock.json
+playwright-report/
+reports/

@@ -5,5 +5,6 @@ module.exports = defineConfig({
   testMatch: "**/*.spec.js",
   timeout: 60_000,
   workers: 1,
+  reporter: [["list"], ["html", { open: "never" }], ["junit", { outputFile: "reports/e2e.xml" }]],
   use: { trace: "retain-on-failure" },
 });
